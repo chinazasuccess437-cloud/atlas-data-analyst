@@ -1,4 +1,5 @@
-import KnowledgePanel from "./KnowledgePanel";\nimport { useMemo, useRef, useState } from "react";
+import KnowledgePanel from "./KnowledgePanel";
+import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Activity, BarChart3, Check, Database, Download, FileSpreadsheet, LayoutDashboard, Search, Sparkles, Upload } from "lucide-react";
