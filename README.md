@@ -18,3 +18,6 @@ The app does not upload CSV contents to a server. It uses deterministic statisti
 
 ## Development
 `npm install` · `npm run dev` · `npm run build`
+
+## Knowledge base
+The modular technical reference is maintained in [`docs/kb/`](docs/kb/README.md). Start with the index at [`docs/kb/00-index.md`](docs/kb/00-index.md).
