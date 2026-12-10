@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "Atlas Data Analyst",
+  "short_name": "Atlas",
+  "description": "Atlas Data Analyst workspace",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#0b1020",
+  "theme_color": "#8b5cf6",
+  "icons": [
+    {
+      "src": "/icons/atlas.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "productivity",
+    "education",
+    "developer"
+  ]
+}
