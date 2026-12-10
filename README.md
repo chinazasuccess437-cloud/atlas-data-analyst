@@ -1,31 +1,20 @@
 # Atlas Data Analyst
 
-A browser-based workspace for exploring CSV files, profiling columns, finding potential outliers, measuring correlations, and producing explainable statistical findings.
+A browser-based statistical data exploration workspace for CSV datasets.
 
-## Features
-- Import and preview CSV files in the browser.
-- Profile numeric and text columns.
-- Detect potential numeric outliers using the 1.5×IQR rule.
-- Calculate Pearson correlations between numeric columns.
-- Search rows and export an analysis report as JSON.
-- No account, backend, AI API, or API key required.
+## Analysis pipeline
+- Parses CSV files locally in the browser with Papa Parse.
+- Profiles text and numeric columns, including missing values, unique counts and numeric ranges.
+- Flags potential numeric outliers with the 1.5×IQR rule.
+- Calculates pairwise Pearson correlations using complete paired observations.
+- Detects exact duplicate rows and constant columns as data-quality signals.
+- Exports a JSON report containing the current dataset profile and findings.
 
-## Run locally
-Requires Node.js 20+.
+## Statistical notes
+Outlier flags are review candidates, not proof of data errors. Pearson correlation measures linear association and does not establish causation. Exact duplicate detection compares complete row values after parsing.
 
-```bash
-npm install
-npm run dev
-```
+## Privacy and limitations
+The app does not upload CSV contents to a server. It uses deterministic statistical calculations, not an LLM. Very large datasets are limited by browser memory and main-thread processing.
 
-## Build
-
-```bash
-npm run build
-npm run preview
-```
-
-CSV data is processed in the browser and is not uploaded by this application. Findings are produced by transparent statistical methods, not generative AI.
-
-## Status
-Early development.
+## Development
+`npm install` · `npm run dev` · `npm run build`
