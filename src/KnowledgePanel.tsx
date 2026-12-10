@@ -3,16 +3,16 @@ import { useMemo, useState } from "react";
 type KnowledgeDoc = { path: string; title: string; body: string };
 const modules = import.meta.glob("../docs/kb/*.md", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
 const documents: KnowledgeDoc[] = Object.entries(modules).map(([path, body]) => {
-  const title = body.match(/^#\\s+(.+)$/m)?.[1] ?? path.split("/").pop() ?? "Knowledge";
+  const title = body.match(/^#\s+(.+)$/m)?.[1] ?? path.split("/").pop() ?? "Knowledge";
   return { path, title, body };
 });
 const stop = new Set(["about","after","also","and","are","can","does","for","from","how","into","its","not","our","that","the","their","then","this","what","when","where","which","with","you"]);
 function terms(value: string) { return value.toLowerCase().match(/[a-z0-9_-]{2,}/g)?.filter(t => !stop.has(t)) ?? []; }
 function excerpt(body: string, queryTerms: string[]) {
-  const lines = body.split("\\n");
+  const lines = body.split("\n");
   const index = lines.findIndex(line => queryTerms.some(term => line.toLowerCase().includes(term)));
   const start = Math.max(0, index < 0 ? 0 : index - 2);
-  return lines.slice(start, start + 9).join("\\n").trim().slice(0, 950);
+  return lines.slice(start, start + 9).join("\n").trim().slice(0, 950);
 }
 export default function KnowledgePanel() {
   const [open, setOpen] = useState(false);
