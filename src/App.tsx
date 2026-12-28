@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import {
   Activity, ArrowDownToLine, ArrowUpRight, BarChart3, Check, ChevronDown,
@@ -60,6 +60,21 @@ function ranks(values: number[]) {
 }
 
 export default function App() {
+  const [loading,setLoading]=useState(true);
+  const [loadProgress,setLoadProgress]=useState(0);
+  useEffect(()=>{
+    const started=Date.now();
+    const interval=window.setInterval(()=>{
+      const next=Math.min(100,Math.round(((Date.now()-started)/2890)*100));
+      setLoadProgress(next);
+      if(next>=100){
+        window.clearInterval(interval);
+        window.setTimeout(()=>setLoading(false),420);
+      }
+    },29);
+    return ()=>window.clearInterval(interval);
+  },[]);
+
   const [rows,setRows]=useState<Row[]>([]);
   const [fileName,setFileName]=useState("No dataset loaded");
   const [tab,setTab]=useState("Overview");
@@ -125,6 +140,7 @@ export default function App() {
   ];
 
   return <div className="atlas-shell">
+    {loading&&<LoadingSplash progress={loadProgress}/> }
     <aside className={mobileMenu?"atlas-sidebar open":"atlas-sidebar"}>
       <div className="atlas-brand"><div className="atlas-logo"><span>A</span><i/></div><div><b>atlas</b><small>DATA INTELLIGENCE</small></div><button className="mobile-close" onClick={()=>setMobileMenu(false)}><X size={18}/></button></div>
       <div className="workspace-switch"><div className="workspace-avatar">P</div><span><b>Personal workspace</b><small>Free workspace</small></span><ChevronDown size={15}/></div>
@@ -171,6 +187,23 @@ export default function App() {
         </>}
       </div>
     </main>
+  </div>;
+}
+
+function LoadingSplash({progress}:{progress:number}){
+  const ready=progress>=100;
+  return <div className={`atlas-loading${ready?" is-ready":""}`} role="status" aria-live="polite" aria-label={ready?"Atlas is ready":"Atlas is loading"}>
+    <div className="loading-aura loading-aura-one"/><div className="loading-aura loading-aura-two"/>
+    <div className="loading-content">
+      <div className="loading-mark-stage">
+        <div className="loading-mark-card"><img src="/icons/atlas.svg" alt="Atlas icon" className="loading-mark"/></div>
+        <svg className="loading-ring" viewBox="0 0 156 156" aria-hidden="true"><circle className="loading-ring-track" cx="78" cy="78" r="74"/><circle className="loading-ring-progress" cx="78" cy="78" r="74" style={{strokeDashoffset:465-(465*progress/100)}}/></svg>
+      </div>
+      <h1>Atlas Data Analyst</h1>
+      <p className="loading-status">{ready?"Ready":"Preparing your analytical workspace"}</p>
+      <div className="loading-dots" aria-hidden="true"><i/><i/><i/></div>
+      <div className="loading-progress-copy"><span>{ready?"Workspace ready":"INITIALIZING WORKSPACE"}</span><b>{progress}%</b></div>
+    </div>
   </div>;
 }
 
