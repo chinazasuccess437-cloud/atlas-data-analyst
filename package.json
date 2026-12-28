@@ -16,7 +16,10 @@
     "react-dom": "latest",
     "lucide-react": "latest",
     "papaparse": "latest",
-    "recharts": "latest"
+    "recharts": "latest",
+    "xlsx": "^0.18.5",
+    "pdfjs-dist": "^4.10.38",
+    "mammoth": "^1.9.0"
   },
   "devDependencies": {
     "@types/react": "latest",
