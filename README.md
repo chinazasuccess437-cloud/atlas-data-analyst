@@ -1,25 +1,53 @@
 # Atlas Data Analyst
 
-A browser-based data-science workspace for inspecting CSV datasets, profiling data quality, exploring relationships and evaluating a small classical machine-learning model.
+Atlas is a local-first data analysis workspace for exploring CSV datasets, profiling data quality, examining relationships and interpreting findings with an optional AI assistant.
 
-## Analysis pipeline
-- Parses CSV files locally in the browser with Papa Parse; source rows are not sent to a server.
+## Current capabilities
+
+- Parses CSV files in the browser with Papa Parse. The original CSV is not uploaded to Atlas's server.
 - Profiles text and numeric columns, including missing values, unique counts, quartiles, dispersion and numeric ranges.
 - Flags potential numeric outliers with the 1.5×IQR rule.
 - Detects exact duplicate rows and constant columns.
-- Calculates pairwise Pearson linear correlations and Spearman rank correlations using complete paired observations; average ranks are assigned to tied values.
-- Fits an ordinary least-squares single-feature linear regression and evaluates predictions on a deterministic holdout partition.
-- Exports a JSON report with dataset findings, both correlation measures, model metrics and concise methodology metadata.
+- Calculates pairwise Pearson and Spearman correlations using complete paired observations and average ranks for ties.
+- Provides dataset exploration, search, interactive charts and JSON report export.
+- Includes an AI Analyst workspace for discussing the current dataset's calculated summary and findings.
+- Responsive premium workspace UI with motion effects and reduced-motion support.
 
-## Model evaluation
-The regression implementation reports MAE, RMSE and holdout R². The split and feature-selection procedure are documented in the exported report. This is a compact classical-ML demonstration, not a general AutoML system; one-feature linear regression cannot represent nonlinear relationships or establish causation.
+## AI setup on Vercel
 
-## Statistical notes
-Outlier flags are review candidates, not proof of data errors. Pearson correlation measures linear association; Spearman correlation measures rank-based monotonic association. Neither establishes causation. Spearman ties receive average ranks. Pairwise correlation uses rows with valid numeric values for both selected columns. Exact duplicate detection compares complete row values after parsing. Holdout metrics depend on dataset size, ordering and distribution.
+Atlas uses a Vercel serverless function at `/api/ai`. The provider key is read only by the server-side function; it must never be added to a `VITE_*` variable or frontend source.
 
-## Privacy and limitations
-CSV contents are processed in the browser. The application uses transparent statistical calculations and a small classical ML model, not an LLM. Very large datasets are limited by browser memory and main-thread processing.
+Add these environment variables to the Vercel project:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `GROQ_API_KEY` | Yes for AI | Secret API key from your Groq account |
+| `GROQ_MODEL` | No | Model ID; defaults to `openai/gpt-oss-20b` |
+
+The default model is not a Gemini model. The model can be changed through `GROQ_MODEL` without changing frontend code. Free-plan availability and quotas are controlled by the provider and can change; check the account's current limits before relying on a particular daily allowance.
+
+After adding or changing environment variables, redeploy the Vercel project.
+
+## AI privacy and request handling
+
+- The original uploaded CSV remains in the browser.
+- Atlas sends the user's question and a bounded dataset summary (column profiles, calculated findings and a small set of correlations) to the server-side AI endpoint.
+- The endpoint limits message/context sizes and conversation history, constrains output length, and handles provider quota responses.
+- The endpoint is publicly reachable because this first release does not require user accounts. Provider quotas still apply. Before a public production launch, add shared, persistent rate limiting and abuse monitoring; in-memory limits alone are not reliable across serverless instances.
+- Do not use this initial AI feature with confidential or sensitive datasets unless the analyst has checked the provider's data-handling terms and has permission to share the summary.
+
+## Analysis notes
+
+Outlier flags are review candidates, not proof of data errors. Pearson correlation measures linear association; Spearman correlation measures rank-based monotonic association. Neither establishes causation. The current regression and profiling tools are descriptive aids, not a substitute for a full statistical review.
 
 ## Development
-`npm install` · `npm run dev` · `npm run build`
 
+```bash
+npm install
+npm run dev
+npm run build
+```
+
+## Deployment
+
+Deploy the repository as a Vite project on Vercel. Vercel detects the `api/` directory and deploys `api/ai.ts` as a server-side function alongside the static frontend. No separate Render service is required for this AI endpoint.
