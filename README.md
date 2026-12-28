@@ -15,26 +15,26 @@ Atlas is a local-first data analysis workspace for exploring CSV datasets, profi
 
 ## AI setup on Vercel
 
-Atlas uses a Vercel serverless function at `/api/ai`. The provider key is read only by the server-side function; it must never be added to a `VITE_*` variable or frontend source.
+Atlas uses a Vercel serverless function at `/api/ai` and Google's Gemini API. The Gemini key is read only by the server-side function; it must never be added to a `VITE_*` variable or frontend source.
 
-Add these environment variables to the Vercel project:
+Add this environment variable to the Vercel project:
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `GROQ_API_KEY` | Yes for AI | Secret API key from your Groq account |
-| `GROQ_MODEL` | No | Model ID; defaults to `openai/gpt-oss-20b` |
+| `GEMINI_API_KEY` | Yes for AI | Secret API key created in Google AI Studio |
+| `GEMINI_MODEL` | No | Model ID; defaults to `gemini-3.5-flash-lite` |
 
-The default model is not a Gemini model. The model can be changed through `GROQ_MODEL` without changing frontend code. Free-plan availability and quotas are controlled by the provider and can change; check the account's current limits before relying on a particular daily allowance.
+The default is Gemini 3.5 Flash-Lite, not a Gemini 2 model. Google describes it as a generally available, high-throughput model with a 1,048,576-token context window and up to 65,536 output tokens. Atlas intentionally caps each answer at 1,200 output tokens to keep responses focused and reduce usage. The model's published capabilities do not guarantee a particular free daily request allowance: actual RPM, TPM and RPD limits depend on the Google project, model, access tier and current quota. Check the limits shown for your own project in Google AI Studio before relying on a daily request count.
 
 After adding or changing environment variables, redeploy the Vercel project.
 
 ## AI privacy and request handling
 
 - The original uploaded CSV remains in the browser.
-- Atlas sends the user's question and a bounded dataset summary (column profiles, calculated findings and a small set of correlations) to the server-side AI endpoint.
-- The endpoint limits message/context sizes and conversation history, constrains output length, and handles provider quota responses.
+- Atlas sends the user's question and a bounded dataset summary (column profiles, calculated findings and a small set of correlations) to the server-side Gemini endpoint, not the complete source file.
+- The endpoint limits message/context sizes and conversation history, constrains output length, and gives clearer responses for quota and temporary availability errors.
 - The endpoint is publicly reachable because this first release does not require user accounts. Provider quotas still apply. Before a public production launch, add shared, persistent rate limiting and abuse monitoring; in-memory limits alone are not reliable across serverless instances.
-- Do not use this initial AI feature with confidential or sensitive datasets unless the analyst has checked the provider's data-handling terms and has permission to share the summary.
+- Do not use this initial AI feature with confidential or sensitive datasets unless the analyst has checked Google's data-handling terms and has permission to share the summary.
 
 ## Analysis notes
 
