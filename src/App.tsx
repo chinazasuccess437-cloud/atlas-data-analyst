@@ -126,7 +126,11 @@ export default function App() {
       if(!importedRows.length || !Object.keys(importedRows[0] || {}).length){
         throw new Error("No usable tabular data was found in this file. Try a document containing a table or structured records.");
       }
-      setRows(importedRows);
+      const importedHeaders = [...new Set(importedRows.flatMap(row => Object.keys(row)))];
+      const normalizedRows = importedRows.map(row => Object.fromEntries(
+        importedHeaders.map(header => [header, String(row[header] ?? "")])
+      ));
+      setRows(normalizedRows);
       setFileName(file.name);
       setSearch("");
       setError("");
