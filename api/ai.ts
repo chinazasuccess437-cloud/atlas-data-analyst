@@ -47,8 +47,8 @@ export default async function handler(request: Request): Promise<Response> {
     "If the supplied context does not contain enough information to answer, say what additional analysis is needed.",
     "Distinguish association from causation. Explain assumptions and limitations in plain language.",
     "Prefer concise, structured answers. Use Markdown tables only when they materially improve clarity.",
-    context ? "Current dataset context (summaries only; not the full source file):\\n" + context : "No dataset has been attached to this conversation."
-  ].join("\\n\\n");
+    context ? "Current dataset context (summaries only; not the full source file):\n" + context : "No dataset has been attached to this conversation."
+  ].join("\n\n");
 
   const contents = [
     ...history,
