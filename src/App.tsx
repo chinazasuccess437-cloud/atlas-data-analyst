@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Papa from "papaparse";
+import { importDatasetFile, ACCEPTED_DATASET_TYPES } from "./utils/importers";
 import {
   Activity, ArrowDownToLine, ArrowUpRight, BarChart3, Check, ChevronDown,
   CircleHelp, Database, FileSpreadsheet, Filter, LayoutDashboard, Menu,
@@ -119,13 +119,22 @@ export default function App() {
     "Note: These are descriptive checks. Correlation does not establish causation."
   ].join("\n");
 
-  function upload(file?:File){
+  async function upload(file?:File){
     if(!file)return;
-    if(!file.name.toLowerCase().endsWith(".csv")){setError("This version currently accepts CSV files. Excel and other formats are planned.");return;}
-    Papa.parse<Row>(file,{header:true,skipEmptyLines:true,complete:result=>{
-      if(!result.data.length||!result.meta.fields?.length){setError("No readable rows or column headers were found in this CSV.");return;}
-      setRows(result.data);setFileName(file.name);setSearch("");setError("");setTab("Overview");
-    },error:parseError=>setError(parseError.message)});
+    setError("");
+    try {
+      const importedRows = await importDatasetFile(file);
+      if(!importedRows.length || !Object.keys(importedRows[0] || {}).length){
+        throw new Error("No usable tabular data was found in this file. Try a document containing a table or structured records.");
+      }
+      setRows(importedRows);
+      setFileName(file.name);
+      setSearch("");
+      setError("");
+      setTab("Overview");
+    } catch (importError) {
+      setError(importError instanceof Error ? importError.message : "Atlas could not read this file. Check its format and try again.");
+    }
   }
   function exportReport(){
     const report={file:fileName,generatedAt:new Date().toISOString(),rows:rows.length,columns,correlations,findings,methodology:{pearson:"Pairwise complete observations; product-moment linear correlation.",spearman:"Pearson correlation over average-tie ordinal ranks.",outliers:"1.5×IQR candidate flag; requires human review."}};
@@ -147,7 +156,7 @@ export default function App() {
       <div className="sidebar-label">WORKSPACE</div>
       <nav>{navItems.map(item=><button key={item.name} className={tab===item.name?"side-link selected":"side-link"} onClick={()=>{setTab(item.name);setMobileMenu(false);}}><item.icon size={17}/><span>{item.name}</span>{item.name==="AI Analyst"&&<span className="new-tag">NEW</span>}</button>)}</nav>
       <div className="sidebar-bottom">
-        <div className="sidebar-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><b>Private by design</b><p>Your original CSV is processed in this browser.</p></div>
+        <div className="sidebar-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><b>Private by design</b><p>Your original file is processed in this browser.</p></div>
         <button className="side-link help-link"><CircleHelp size={17}/><span>Help & documentation</span></button>
         <div className="profile-mini"><div className="profile-avatar">A</div><span><b>Atlas workspace</b><small>Local session</small></span><Settings2 size={16}/></div>
       </div>
@@ -165,10 +174,10 @@ export default function App() {
         <>
           <div className="page-heading">
             <div><div className="eyebrow"><span className="eyebrow-dot"/> YOUR DATA, IN A NEW LIGHT</div><h1>{tab==="Overview"?"Good analysis starts here.":tab==="Data explorer"?"Explore every detail.":"Insights that move you forward."}</h1><p>{tab==="Overview"?"Your analytical workspace, bringing clarity to complex datasets.":tab==="Data explorer"?"Inspect, search and understand the records behind your results.":"A closer look at patterns, relationships and data quality."}</p></div>
-            <div className="heading-actions"><button className="button-quiet" onClick={exportReport} disabled={!rows.length}><ArrowDownToLine size={16}/> Export report</button><button className="button-primary" onClick={()=>inputRef.current?.click()}><Upload size={16}/> Upload dataset</button><input ref={inputRef} hidden type="file" accept=".csv,text/csv" onChange={event=>upload(event.target.files?.[0])}/></div>
+            <div className="heading-actions"><button className="button-quiet" onClick={exportReport} disabled={!rows.length}><ArrowDownToLine size={16}/> Export report</button><button className="button-primary" onClick={()=>inputRef.current?.click()}><Upload size={16}/> Upload dataset</button><input ref={inputRef} hidden type="file" accept={ACCEPTED_DATASET_TYPES} onChange={event=>{upload(event.target.files?.[0]);event.currentTarget.value="";}}/></div>
           </div>
           {error&&<div className="inline-error">{error}<button onClick={()=>setError("")}><X size={14}/></button></div>}
-          <div className="dataset-banner"><div className="dataset-icon"><FileSpreadsheet size={20}/></div><div className="dataset-details"><b>{fileName}</b><span>{rows.length ? <>Active dataset <i/> {rows.length.toLocaleString()} records <i/> {keys.length} fields</> : "Upload a CSV file to begin analysis"}</span></div><div className="dataset-ready">{rows.length ? <><Check size={14}/> Ready</> : "Waiting for data"}</div><button className="dataset-menu" onClick={()=>inputRef.current?.click()}>Replace file <ArrowUpRight size={14}/></button></div>
+          <div className="dataset-banner"><div className="dataset-icon"><FileSpreadsheet size={20}/></div><div className="dataset-details"><b>{fileName}</b><span>{rows.length ? <>Active dataset <i/> {rows.length.toLocaleString()} records <i/> {keys.length} fields</> : "Upload a supported file to begin analysis"}</span></div><div className="dataset-ready">{rows.length ? <><Check size={14}/> Ready</> : "Waiting for data"}</div><button className="dataset-menu" onClick={()=>inputRef.current?.click()}>Replace file <ArrowUpRight size={14}/></button></div>
 
           {tab==="Overview"&&<>
             <div className="section-kicker">DATASET AT A GLANCE <span>{rows.length ? "LIVE PROFILE" : "NO ANALYSIS YET"}</span></div>
@@ -176,10 +185,10 @@ export default function App() {
               {[{label:"Rows analysed",value:rows.length,sub:rows.length ? "Records in this dataset" : "No records analysed",icon:Database,accent:"violet"},{label:"Data columns",value:keys.length,sub:keys.length ? `${numeric.length} numeric fields` : "No columns detected",icon:BarChart3,accent:"blue"},{label:"Missing cells",value:missing,sub:rows.length ? "Values requiring attention" : "Not yet measured",icon:Filter,accent:"amber"},{label:"Potential outliers",value:outliers,sub:rows.length ? "1.5×IQR screening" : "Not yet screened",icon:Activity,accent:"mint"}].map(metric=><article className="metric-card" key={metric.label}><div className={`metric-icon ${metric.accent}`}><metric.icon size={18}/></div><span>{metric.label}</span><strong>{metric.value.toLocaleString()}</strong><small>{metric.sub}</small><div className="metric-glow"/></article>)}
             </div>
             <div className="dashboard-grid">
-              <article className="surface chart-surface"><div className="surface-heading"><div><span className="surface-overline">DATA DISTRIBUTION</span><h2>{keys[1]||"Values"} overview</h2><p>First 24 records from your current dataset</p></div><div className="chart-chip"><span/> {rows.length ? "Current dataset" : "Awaiting dataset"}</div></div><div className="main-chart">{rows.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData}><defs><linearGradient id="atlasFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a78bfa" stopOpacity={0.34}/><stop offset="95%" stopColor="#a78bfa" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#302644" strokeDasharray="4 5" vertical={false}/><XAxis dataKey="label" tick={{fill:"#9d91b0",fontSize:10}} axisLine={false} tickLine={false}/><YAxis tick={{fill:"#9d91b0",fontSize:10}} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:"#1b1530",border:"1px solid #4a3866",borderRadius:12,color:"#fff"}}/><Area type="monotone" dataKey="value" stroke="#b79aff" strokeWidth={2.5} fill="url(#atlasFill)" activeDot={{r:5,fill:"#e5d7ff",stroke:"#8b5cf6"}}/></AreaChart></ResponsiveContainer> : <div className="empty-state">Upload a CSV file to display your data distribution.</div>}</div></article>
+              <article className="surface chart-surface"><div className="surface-heading"><div><span className="surface-overline">DATA DISTRIBUTION</span><h2>{keys[1]||"Values"} overview</h2><p>First 24 records from your current dataset</p></div><div className="chart-chip"><span/> {rows.length ? "Current dataset" : "Awaiting dataset"}</div></div><div className="main-chart">{rows.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData}><defs><linearGradient id="atlasFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a78bfa" stopOpacity={0.34}/><stop offset="95%" stopColor="#a78bfa" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#302644" strokeDasharray="4 5" vertical={false}/><XAxis dataKey="label" tick={{fill:"#9d91b0",fontSize:10}} axisLine={false} tickLine={false}/><YAxis tick={{fill:"#9d91b0",fontSize:10}} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:"#1b1530",border:"1px solid #4a3866",borderRadius:12,color:"#fff"}}/><Area type="monotone" dataKey="value" stroke="#b79aff" strokeWidth={2.5} fill="url(#atlasFill)" activeDot={{r:5,fill:"#e5d7ff",stroke:"#8b5cf6"}}/></AreaChart></ResponsiveContainer> : <div className="empty-state">Upload a supported file to display your data distribution.</div>}</div></article>
               <article className="surface findings-surface"><div className="surface-heading"><div><span className="surface-overline">{rows.length ? "AUTOMATED CHECKS" : "READY WHEN YOU ARE"}</span><h2>What stands out</h2><p>Transparent statistical observations</p></div><div className="sparkle-badge"><Sparkles size={16}/></div></div><div className="finding-list">{findings.slice(0,5).map((finding,index)=><div className="finding-item" key={index}><span>{String(index+1).padStart(2,"0")}</span><p>{finding}</p></div>)}</div><button className="text-action" onClick={()=>setTab("Insights")}>Explore all insights <ArrowUpRight size={15}/></button></article>
             </div>
-            <article className="surface preview-surface"><div className="surface-heading"><div><span className="surface-overline">RAW DATA</span><h2>Dataset preview</h2><p>A quick look at the first records in your file</p></div><button className="button-quiet small" onClick={()=>setTab("Data explorer")}>Open data explorer <ArrowUpRight size={14}/></button></div>{rows.length ? <DataTable keys={keys} rows={rows.slice(0,5)}/> : <p className="empty-state">No records to preview. Upload a CSV file to get started.</p>}</article>
+            <article className="surface preview-surface"><div className="surface-heading"><div><span className="surface-overline">RAW DATA</span><h2>Dataset preview</h2><p>A quick look at the first records in your file</p></div><button className="button-quiet small" onClick={()=>setTab("Data explorer")}>Open data explorer <ArrowUpRight size={14}/></button></div>{rows.length ? <DataTable keys={keys} rows={rows.slice(0,5)}/> : <p className="empty-state">No records to preview. Upload a supported file to get started.</p>}</article>
           </>}
           {tab==="Data explorer"&&<article className="surface explorer-surface"><div className="surface-heading"><div><span className="surface-overline">RECORD INSPECTOR</span><h2>Explore your dataset</h2><p>Search across values and inspect your imported records.</p></div><div className="search-box"><Search size={15}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search any value…"/></div></div><div className="explorer-meta">Showing <b>{filtered.length.toLocaleString()}</b> matching records <span>·</span> {keys.length} columns</div><DataTable keys={keys} rows={filtered.slice(0,100)}/><p className="table-foot">Showing up to 100 matching records in this preview. Your complete dataset remains loaded locally.</p></article>}
           {tab==="Insights"&&<div className="insights-page"><div className="insight-summary"><div className="insight-summary-icon"><WandSparkles size={22}/></div><div><b>{rows.length ? "Analysis snapshot" : "Analysis not started"}</b><p>{rows.length ? "These results were calculated from the CSV currently loaded in this session." : "No dataset is loaded, so no statistical checks or insights have been generated."}</p></div></div><div className="insight-cards">{findings.map((finding,index)=><article className="surface insight-card" key={index}><span className="insight-number">INSIGHT {String(index+1).padStart(2,"0")}</span><p>{finding}</p></article>)}</div><article className="surface correlation-surface"><div className="surface-heading"><div><span className="surface-overline">RELATIONSHIP ANALYSIS</span><h2>Variable correlations</h2><p>Pearson linear and Spearman rank correlations using paired observations.</p></div></div>{correlations.length?correlations.slice(0,12).map(item=><div className="correlation-row" key={item.a+item.b}><div><b>{item.a}</b><span>with</span><b>{item.b}</b><small>{item.n} paired observations</small></div><div className="correlation-values"><span>Pearson <b>{item.pearson===null?"—":item.pearson.toFixed(3)}</b></span><span>Spearman <b>{item.spearman===null?"—":item.spearman.toFixed(3)}</b></span></div></div>):<p className="empty-state">{rows.length ? "At least two numeric columns with three paired values each are needed for correlation analysis." : "Upload a dataset before correlation analysis can run."}</p>}<p className="table-foot">Correlation describes association, not causation. Outlier flags are candidates for review, not proof of errors.</p></article></div>}
