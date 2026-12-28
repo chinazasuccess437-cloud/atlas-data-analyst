@@ -51,3 +51,5 @@
 @keyframes loading-aura-drift{from{transform:translate3d(-4%,2%,0) scale(.92)}to{transform:translate3d(5%,-3%,0) scale(1.08)}}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.loading-mark-stage:hover .loading-mark-card{animation-play-state:paused;transform:rotateY(12deg) rotateX(-8deg) scale(1.035)}}
 @media(prefers-reduced-motion:reduce){.loading-content,.loading-mark-card,.loading-mark-card:after,.loading-dots i,.loading-aura{animation:none!important}.loading-content{filter:none;transform:none;opacity:1}.loading-mark-card{transform:none}.loading-ring-progress{transition:none}}
+
+.supported-formats{display:block;margin-top:9px;color:#9587a5;font-size:8px;font-weight:700;letter-spacing:.8px;line-height:1.6}
