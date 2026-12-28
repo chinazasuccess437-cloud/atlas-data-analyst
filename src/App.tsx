@@ -1,15 +1,180 @@
 import { useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { Activity, BarChart3, Check, Database, Download, FileSpreadsheet, LayoutDashboard, Search, Sparkles, Upload } from "lucide-react";
-type Row = Record<string,string>;
-const sample = "month,revenue,orders,visitors\nJan,12400,320,4200\nFeb,13800,355,4600\nMar,11900,298,4100\nApr,16200,402,5100\nMay,17400,430,5500\nJun,16900,418,5300\nJul,19200,475,6100\nAug,18500,461,5900";
-const parse = (s:string) => Papa.parse<Row>(s,{header:true,skipEmptyLines:true}).data;
-function median(a:number[]){const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2;}
-function profile(rows:Row[]){return Object.keys(rows[0]||{}).map(name=>{const vals=rows.map(r=>r[name]||"").filter(v=>v.trim()!=="");const nums=vals.map(Number);const numeric=vals.length>0&&vals.every(v=>Number.isFinite(Number(v)));if(!numeric)return{name,type:"Text",missing:rows.length-vals.length,unique:new Set(vals).size};const mean=nums.reduce((s,v)=>s+v,0)/nums.length;const sorted=[...nums].sort((a,b)=>a-b),q1=median(sorted.slice(0,Math.ceil(sorted.length/2))),q3=median(sorted.slice(Math.floor(sorted.length/2))),iqr=q3-q1;return{name,type:"Numeric",missing:rows.length-vals.length,unique:new Set(vals).size,mean,median:median(nums),q1,q3,stdDev:Math.sqrt(nums.reduce((s,v)=>s+(v-mean)**2,0)/nums.length),min:Math.min(...nums),max:Math.max(...nums),outliers:nums.filter(v=>v<q1-1.5*iqr||v>q3+1.5*iqr).length};});}
+import {
+  Activity, ArrowDownToLine, ArrowUpRight, BarChart3, Check, ChevronDown,
+  CircleHelp, Database, FileSpreadsheet, Filter, LayoutDashboard, Menu,
+  Search, Settings2, ShieldCheck, Sparkles, Upload, WandSparkles, X
+} from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
+  AreaChart, Area
+} from "recharts";
+import AIAnalyst from "./components/AIAnalyst";
 
-function regressionEvaluation(rows:Row[],xName:string,yName:string){const pairs=rows.map((row,index)=>({index,x:Number(row[xName]),y:Number(row[yName])})).filter(p=>rowHasValue(rows[p.index],xName)&&rowHasValue(rows[p.index],yName)&&Number.isFinite(p.x)&&Number.isFinite(p.y));let seed=20261210;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const shuffled=[...pairs];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}const split=Math.floor(shuffled.length*.8);if(split<3||shuffled.length-split<2)return null;const train=shuffled.slice(0,split),test=shuffled.slice(split);const meanX=train.reduce((s,p)=>s+p.x,0)/train.length,meanY=train.reduce((s,p)=>s+p.y,0)/train.length;const variance=train.reduce((s,p)=>s+(p.x-meanX)**2,0);if(variance===0)return null;const slope=train.reduce((s,p)=>s+(p.x-meanX)*(p.y-meanY),0)/variance;const intercept=meanY-slope*meanX;const actual=test.map(p=>p.y),predicted=test.map(p=>intercept+slope*p.x),baseline=actual.map(()=>meanY);const metrics=(values:number[])=>({mae:actual.reduce((s,y,i)=>s+Math.abs(y-values[i]),0)/test.length,rmse:Math.sqrt(actual.reduce((s,y,i)=>s+(y-values[i])**2,0)/test.length)});const modelMetrics=metrics(predicted),baselineMetrics=metrics(baseline);const meanTest=actual.reduce((s,y)=>s+y,0)/actual.length;const total=actual.reduce((s,y)=>s+(y-meanTest)**2,0);const residual=actual.reduce((s,y,i)=>s+(y-predicted[i])**2,0);return{model:"ordinary-least-squares-linear-regression",baseline:"training-mean predictor",feature:xName,target:yName,split:"deterministic seeded 80/20 shuffled holdout",seed:20261210,trainingRows:train.length,holdoutRows:test.length,slope,intercept,mae:modelMetrics.mae,rmse:modelMetrics.rmse,baselineMae:baselineMetrics.mae,baselineRmse:baselineMetrics.rmse,maeImprovement:baselineMetrics.mae-modelMetrics.mae,rmseImprovement:baselineMetrics.rmse-modelMetrics.rmse,r2:total===0?null:1-residual/total};}
-function rowHasValue(row:Row,key:string){return row[key]!==undefined&&row[key].trim()!=="";}
-export default function App(){const [rows,setRows]=useState<Row[]>(()=>parse(sample));const [name,setName]=useState("sample-business-data.csv");const [search,setSearch]=useState("");const [tab,setTab]=useState("Overview");const [error,setError]=useState("");const ref=useRef<HTMLInputElement>(null);const cols=useMemo(()=>profile(rows),[rows]);const keys=Object.keys(rows[0]||{});const numeric=cols.filter(c=>c.type==="Numeric");const missing=cols.reduce((s,c)=>s+c.missing,0);const rowKeys=rows.map(r=>JSON.stringify(keys.map(k=>r[k]??"")));const duplicateRows=rowKeys.length-new Set(rowKeys).size;const constantColumns=cols.filter(c=>c.unique===1).map(c=>c.name);const outliers=cols.reduce((s,c)=>s+((c as {outliers?:number}).outliers||0),0);const pearson=(x:number[],y:number[])=>{const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length,dx=Math.sqrt(x.reduce((s,v)=>s+(v-mx)**2,0)),dy=Math.sqrt(y.reduce((s,v)=>s+(v-my)**2,0));return dx&&dy?x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/(dx*dy):null;};const ranks=(values:number[])=>{const sorted=values.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v),out=Array(values.length).fill(0);for(let i=0;i<sorted.length;){let j=i+1;while(j<sorted.length&&sorted[j].v===sorted[i].v)j++;const rank=(i+1+j)/2;for(let k=i;k<j;k++)out[sorted[k].i]=rank;i=j;}return out;};const correlations:{a:string;b:string;r:number|null;spearman:number|null;n:number}[]=[];for(let i=0;i<numeric.length;i++)for(let j=i+1;j<numeric.length;j++){const a=numeric[i].name,b=numeric[j].name;const pairs=rows.filter(row=>rowHasValue(row,a)&&rowHasValue(row,b)&&Number.isFinite(Number(row[a]))&&Number.isFinite(Number(row[b])));if(pairs.length<3)continue;const x=pairs.map(row=>Number(row[a])),y=pairs.map(row=>Number(row[b]));correlations.push({a,b,r:pearson(x,y),spearman:pearson(ranks(x),ranks(y)),n:pairs.length});}correlations.sort((a,b)=>Math.abs(b.r||0)-Math.abs(a.r||0));const strongest=correlations[0];const regression=strongest?regressionEvaluation(rows,strongest.a,strongest.b):null;const filtered=rows.filter(r=>Object.values(r).some(v=>v.toLowerCase().includes(search.toLowerCase())));const chart=rows.slice(0,12).map(r=>({label:r[keys[0]],value:Number(r[keys[1]])||0}));const findings=[`Analysed ${rows.length.toLocaleString()} rows across ${keys.length} columns.`,`${missing} empty cells were found.`,`${duplicateRows} duplicate rows were detected by exact cell-value matching.`,constantColumns.length?`Constant columns contain only one unique value: ${constantColumns.join(", ")}.`:"No constant columns were detected.",`${outliers} potential numeric outliers were flagged using the 1.5×IQR rule.`,numeric.length?`${numeric.length} numeric columns are available for statistical comparison.`:"No numeric columns were detected.",regression?`A linear regression model predicted ${regression.target} from ${regression.feature} using an 80/20 holdout split (${regression.holdoutRows} unseen rows): MAE ${regression.mae.toFixed(3)}, RMSE ${regression.rmse.toFixed(3)}, holdout R² ${regression.r2===null?"not defined":regression.r2.toFixed(3)}.`:"Linear regression needs at least five valid paired numeric rows and non-constant training features.",strongest?`${strongest.a} and ${strongest.b} have Pearson r ${strongest.r===null?"undefined":strongest.r.toFixed(2)} and Spearman rho ${strongest.spearman===null?"undefined":strongest.spearman.toFixed(2)} across ${strongest.n} paired rows. Pearson measures linear association; Spearman measures rank-based monotonic association. Neither establishes causation.`:"Add at least two numeric columns with three or more paired values to calculate correlations."];function upload(file?:File){if(!file)return;Papa.parse<Row>(file,{header:true,skipEmptyLines:true,complete:r=>{if(!r.data.length){setError("No readable rows found in this CSV.");return;}setRows(r.data);setName(file.name);setError("");}});}function exportReport(){const blob=new Blob([JSON.stringify({file:name,rows:rows.length,columns:cols,correlations,modelEvaluation:regression,findings,methodology:{pearson:"Pairwise complete observations; product-moment linear correlation.",spearman:"Pearson correlation over average-tie ordinal ranks; measures monotonic association.",regression:"Deterministic seeded shuffled 80/20 holdout; fit on training rows only; compare against training-mean baseline."}},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="atlas-report.json";a.click();URL.revokeObjectURL(url);}
-return <div className="shell"><aside><div className="brand"><div className="mark">A</div><div><b>atlas</b><small>DATA ANALYST</small></div></div><div className="workspace">● Personal workspace</div><label>WORKSPACE</label>{["Overview","Data explorer","Insights"].map((t,i)=><button className={tab===t?"nav active":"nav"} onClick={()=>setTab(t)} key={t}>{i===0?<LayoutDashboard/>:i===1?<Database/>:<Sparkles/>}{t}</button>)}<div className="privacy"><Check/> <span><b>Private by design</b><small>Your data stays in this browser.</small></span></div></aside><main><header>Workspace <span>/</span> {tab}<div>● All systems ready</div></header><section><div className="heading"><div><small className="eyebrow">YOUR DATA, UNDERSTOOD</small><h1>{tab}</h1><p>Explore your data and uncover what matters.</p></div><div className="actions"><button onClick={exportReport}><Download/> Export report</button><button className="primary" onClick={()=>ref.current?.click()}><Upload/> Upload dataset</button><input ref={ref} hidden type="file" accept=".csv,text/csv" onChange={e=>upload(e.target.files?.[0])}/></div></div>{error&&<p className="error">{error}</p>}<div className="file"><FileSpreadsheet/><span><b>{name}</b><small>CSV dataset · {rows.length} rows loaded</small></span><em><Check/> Loaded</em></div><div className="stats">{[{t:"Rows analysed",v:rows.length},{t:"Data columns",v:keys.length},{t:"Potential outliers",v:outliers},{t:"Missing cells",v:missing},{t:"Duplicate rows",v:duplicateRows}].map(s=><article key={s.t}><small>{s.t}</small><strong>{s.v.toLocaleString()}</strong><label>From current dataset</label></article>)}</div><div className="grid"><article className="panel"><h2><BarChart3/> Dataset overview</h2><p>Distribution of {keys[1]||"values"} across records</p><div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={chart}><CartesianGrid stroke="#29334a" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="label" tick={{fill:"#91a0b8",fontSize:10}}/><YAxis tick={{fill:"#91a0b8",fontSize:10}}/><Tooltip/><Bar dataKey="value" fill="#829cff" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div></article><article className="panel"><h2><Sparkles/> Key findings</h2><p>Generated from transparent statistical checks</p>{findings.map((f,i)=><div className="finding" key={i}><i>{i+1}</i>{f}</div>)}<small className="note">No generative AI is used. Findings come from actual calculations. Correlation does not imply causation.</small>{correlations.length>0&&<div className="correlation-list"><b>Strongest relationships</b>{correlations.slice(0,3).map(c=><div key={c.a+c.b}><span>{c.a} ↔ {c.b}</span><strong>P {c.r===null?"—":c.r.toFixed(2)} · S {c.spearman===null?"—":c.spearman.toFixed(2)}</strong></div>)}</div>}</article></div><article className="panel table"><div className="tablehead"><div><h2>Data preview</h2><p>Inspect records from your imported dataset</p></div><div className="search"><Search/><input placeholder="Search rows..." value={search} onChange={e=>setSearch(e.target.value)}/></div></div><div className="overflow"><table><thead><tr>{keys.map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{filtered.slice(0,8).map((r,i)=><tr key={i}>{keys.map(k=><td key={k}>{r[k]}</td>)}</tr>)}</tbody></table></div><small className="note">Showing {Math.min(8,filtered.length)} of {filtered.length} matching rows</small></article><footer>Atlas Data Analyst · Clear analysis, useful answers.</footer></section></main></div>;
+type Row = Record<string, string>;
+type ColumnProfile = {
+  name: string; type: "Text" | "Numeric"; missing: number; unique: number;
+  mean?: number; median?: number; q1?: number; q3?: number; stdDev?: number;
+  min?: number; max?: number; outliers?: number;
+};
+
+const sample = "month,revenue,orders,visitors\nJan,12400,320,4200\nFeb,13800,355,4600\nMar,11900,298,4100\nApr,16200,402,5100\nMay,17400,430,5500\nJun,16900,418,5300\nJul,19200,475,6100\nAug,18500,461,5900";
+const parse = (value: string) => Papa.parse<Row>(value, { header: true, skipEmptyLines: true }).data;
+const median = (values: number[]) => {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a,b) => a-b), mid = Math.floor(sorted.length/2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid-1] + sorted[mid]) / 2;
+};
+const hasValue = (row: Row, key: string) => row[key] !== undefined && row[key].trim() !== "";
+
+function profile(rows: Row[]): ColumnProfile[] {
+  const keys = Object.keys(rows[0] || {});
+  return keys.map(name => {
+    const values = rows.map(row => row[name] || "").filter(value => value.trim() !== "");
+    const numeric = values.length > 0 && values.every(value => Number.isFinite(Number(value)));
+    if (!numeric) return { name, type: "Text", missing: rows.length-values.length, unique: new Set(values).size };
+    const numbers = values.map(Number), sorted = [...numbers].sort((a,b)=>a-b);
+    const q1 = median(sorted.slice(0, Math.ceil(sorted.length/2)));
+    const q3 = median(sorted.slice(Math.floor(sorted.length/2)));
+    const mean = numbers.reduce((sum,value)=>sum+value,0)/numbers.length;
+    const iqr = q3-q1;
+    return {
+      name, type: "Numeric", missing: rows.length-values.length, unique: new Set(values).size,
+      mean, median: median(numbers), q1, q3,
+      stdDev: Math.sqrt(numbers.reduce((sum,value)=>sum+(value-mean)**2,0)/numbers.length),
+      min: Math.min(...numbers), max: Math.max(...numbers),
+      outliers: numbers.filter(value=>value<q1-1.5*iqr||value>q3+1.5*iqr).length
+    };
+  });
+}
+
+function correlation(x: number[], y: number[]) {
+  const mx=x.reduce((s,v)=>s+v,0)/x.length, my=y.reduce((s,v)=>s+v,0)/y.length;
+  const dx=Math.sqrt(x.reduce((s,v)=>s+(v-mx)**2,0)), dy=Math.sqrt(y.reduce((s,v)=>s+(v-my)**2,0));
+  return dx && dy ? x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/(dx*dy) : null;
+}
+function ranks(values: number[]) {
+  const sorted=values.map((value,index)=>({value,index})).sort((a,b)=>a.value-b.value);
+  const result=Array(values.length).fill(0);
+  for(let i=0;i<sorted.length;){let j=i+1;while(j<sorted.length&&sorted[j].value===sorted[i].value)j++;const rank=(i+1+j)/2;for(let k=i;k<j;k++)result[sorted[k].index]=rank;i=j;}
+  return result;
+}
+
+export default function App() {
+  const [rows,setRows]=useState<Row[]>(()=>parse(sample));
+  const [fileName,setFileName]=useState("sample-business-data.csv");
+  const [tab,setTab]=useState("Overview");
+  const [search,setSearch]=useState("");
+  const [error,setError]=useState("");
+  const [mobileMenu,setMobileMenu]=useState(false);
+  const inputRef=useRef<HTMLInputElement>(null);
+
+  const keys=useMemo(()=>Object.keys(rows[0]||{}),[rows]);
+  const columns=useMemo(()=>profile(rows),[rows]);
+  const numeric=columns.filter(column=>column.type==="Numeric");
+  const missing=columns.reduce((sum,column)=>sum+column.missing,0);
+  const duplicateRows=useMemo(()=>{const signatures=rows.map(row=>JSON.stringify(keys.map(key=>row[key]??"")));return signatures.length-new Set(signatures).size;},[rows,keys]);
+  const outliers=columns.reduce((sum,column)=>sum+(column.outliers||0),0);
+  const correlations=useMemo(()=>{
+    const result:{a:string;b:string;pearson:number|null;spearman:number|null;n:number}[]=[];
+    for(let i=0;i<numeric.length;i++)for(let j=i+1;j<numeric.length;j++){
+      const a=numeric[i].name,b=numeric[j].name;
+      const pairs=rows.filter(row=>hasValue(row,a)&&hasValue(row,b)&&Number.isFinite(Number(row[a]))&&Number.isFinite(Number(row[b])));
+      if(pairs.length<3)continue;
+      const x=pairs.map(row=>Number(row[a])),y=pairs.map(row=>Number(row[b]));
+      result.push({a,b,pearson:correlation(x,y),spearman:correlation(ranks(x),ranks(y)),n:pairs.length});
+    }
+    return result.sort((a,b)=>Math.abs(b.pearson||0)-Math.abs(a.pearson||0));
+  },[rows,numeric]);
+  const filtered=useMemo(()=>rows.filter(row=>Object.values(row).some(value=>value.toLowerCase().includes(search.toLowerCase()))),[rows,search]);
+  const chartData=rows.slice(0,24).map(row=>({label:row[keys[0]]||"—",value:Number(row[keys[1]])||0}));
+  const strongest=correlations[0];
+  const findings=[
+    `Analysed ${rows.length.toLocaleString()} rows across ${keys.length} columns.`,
+    `${missing.toLocaleString()} empty cells were found across the dataset.`,
+    `${duplicateRows.toLocaleString()} exact duplicate rows were detected.`,
+    columns.some(column=>column.unique===1)?`Constant columns: ${columns.filter(column=>column.unique===1).map(column=>column.name).join(", ")}.`:"No constant columns were detected.",
+    `${outliers.toLocaleString()} potential numeric outliers were flagged using the 1.5×IQR rule.`,
+    strongest?`${strongest.a} and ${strongest.b} have Pearson r ${strongest.pearson===null?"—":strongest.pearson.toFixed(2)} and Spearman rho ${strongest.spearman===null?"—":strongest.spearman.toFixed(2)} across ${strongest.n} paired rows.`:"Add at least two numeric columns with three or more paired values to calculate correlations."
+  ];
+  const aiContext=[
+    `Dataset: ${fileName}`,`Rows: ${rows.length}`,`Columns: ${keys.length}`,
+    "Column profiles:",...columns.map(column=>JSON.stringify(column)),
+    "Calculated findings:",...findings,
+    "Pairwise correlations:",...correlations.slice(0,12).map(item=>JSON.stringify(item)),
+    "Note: These are descriptive checks. Correlation does not establish causation."
+  ].join("\n");
+
+  function upload(file?:File){
+    if(!file)return;
+    if(!file.name.toLowerCase().endsWith(".csv")){setError("This version currently accepts CSV files. Excel and other formats are planned.");return;}
+    Papa.parse<Row>(file,{header:true,skipEmptyLines:true,complete:result=>{
+      if(!result.data.length||!result.meta.fields?.length){setError("No readable rows or column headers were found in this CSV.");return;}
+      setRows(result.data);setFileName(file.name);setSearch("");setError("");setTab("Overview");
+    },error:parseError=>setError(parseError.message)});
+  }
+  function exportReport(){
+    const report={file:fileName,generatedAt:new Date().toISOString(),rows:rows.length,columns,correlations,findings,methodology:{pearson:"Pairwise complete observations; product-moment linear correlation.",spearman:"Pearson correlation over average-tie ordinal ranks.",outliers:"1.5×IQR candidate flag; requires human review."}};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+    const anchor=document.createElement("a");anchor.href=url;anchor.download="atlas-analysis-report.json";anchor.click();URL.revokeObjectURL(url);
+  }
+  const navItems=[
+    {name:"Overview",icon:LayoutDashboard},
+    {name:"Data explorer",icon:Database},
+    {name:"Insights",icon:Activity},
+    {name:"AI Analyst",icon:Sparkles}
+  ];
+
+  return <div className="atlas-shell">
+    <aside className={mobileMenu?"atlas-sidebar open":"atlas-sidebar"}>
+      <div className="atlas-brand"><div className="atlas-logo"><span>A</span><i/></div><div><b>atlas</b><small>DATA INTELLIGENCE</small></div><button className="mobile-close" onClick={()=>setMobileMenu(false)}><X size={18}/></button></div>
+      <div className="workspace-switch"><div className="workspace-avatar">P</div><span><b>Personal workspace</b><small>Free workspace</small></span><ChevronDown size={15}/></div>
+      <div className="sidebar-label">WORKSPACE</div>
+      <nav>{navItems.map(item=><button key={item.name} className={tab===item.name?"side-link selected":"side-link"} onClick={()=>{setTab(item.name);setMobileMenu(false);}}><item.icon size={17}/><span>{item.name}</span>{item.name==="AI Analyst"&&<span className="new-tag">NEW</span>}</button>)}</nav>
+      <div className="sidebar-bottom">
+        <div className="sidebar-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><b>Private by design</b><p>Your original CSV is processed in this browser.</p></div>
+        <button className="side-link help-link"><CircleHelp size={17}/><span>Help & documentation</span></button>
+        <div className="profile-mini"><div className="profile-avatar">A</div><span><b>Atlas workspace</b><small>Local session</small></span><Settings2 size={16}/></div>
+      </div>
+    </aside>
+
+    <main className="atlas-main">
+      <header className="topbar">
+        <button className="mobile-menu" onClick={()=>setMobileMenu(true)}><Menu size={19}/></button>
+        <div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div>
+        <div className="topbar-right"><span className="system-status"><i/> Systems operational</span><div className="topbar-avatar">A</div></div>
+      </header>
+
+      <div className="page-content">
+        {tab==="AI Analyst" ? <AIAnalyst datasetName={fileName} context={aiContext} rowCount={rows.length} columnCount={keys.length}/> :
+        <>
+          <div className="page-heading">
+            <div><div className="eyebrow"><span className="eyebrow-dot"/> YOUR DATA, IN A NEW LIGHT</div><h1>{tab==="Overview"?"Good analysis starts here.":tab==="Data explorer"?"Explore every detail.":"Insights that move you forward."}</h1><p>{tab==="Overview"?"Your analytical workspace, bringing clarity to complex datasets.":tab==="Data explorer"?"Inspect, search and understand the records behind your results.":"A closer look at patterns, relationships and data quality."}</p></div>
+            <div className="heading-actions"><button className="button-quiet" onClick={exportReport}><ArrowDownToLine size={16}/> Export report</button><button className="button-primary" onClick={()=>inputRef.current?.click()}><Upload size={16}/> Upload dataset</button><input ref={inputRef} hidden type="file" accept=".csv,text/csv" onChange={event=>upload(event.target.files?.[0])}/></div>
+          </div>
+          {error&&<div className="inline-error">{error}<button onClick={()=>setError("")}><X size={14}/></button></div>}
+          <div className="dataset-banner"><div className="dataset-icon"><FileSpreadsheet size={20}/></div><div className="dataset-details"><b>{fileName}</b><span>Active dataset <i/> {rows.length.toLocaleString()} records <i/> {keys.length} fields</span></div><div className="dataset-ready"><Check size={14}/> Ready</div><button className="dataset-menu" onClick={()=>inputRef.current?.click()}>Replace file <ArrowUpRight size={14}/></button></div>
+
+          {tab==="Overview"&&<>
+            <div className="section-kicker">DATASET AT A GLANCE <span>LIVE PROFILE</span></div>
+            <div className="metric-grid">
+              {[{label:"Rows analysed",value:rows.length,sub:"Records in this dataset",icon:Database,accent:"violet"},{label:"Data columns",value:keys.length,sub:`${numeric.length} numeric fields`,icon:BarChart3,accent:"blue"},{label:"Missing cells",value:missing,sub:"Values requiring attention",icon:Filter,accent:"amber"},{label:"Potential outliers",value:outliers,sub:"1.5×IQR screening",icon:Activity,accent:"mint"}].map(metric=><article className="metric-card" key={metric.label}><div className={`metric-icon ${metric.accent}`}><metric.icon size={18}/></div><span>{metric.label}</span><strong>{metric.value.toLocaleString()}</strong><small>{metric.sub}</small><div className="metric-glow"/></article>)}
+            </div>
+            <div className="dashboard-grid">
+              <article className="surface chart-surface"><div className="surface-heading"><div><span className="surface-overline">DATA DISTRIBUTION</span><h2>{keys[1]||"Values"} overview</h2><p>First 24 records from your current dataset</p></div><div className="chart-chip"><span/> Current dataset</div></div><div className="main-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData}><defs><linearGradient id="atlasFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a78bfa" stopOpacity={0.34}/><stop offset="95%" stopColor="#a78bfa" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#302644" strokeDasharray="4 5" vertical={false}/><XAxis dataKey="label" tick={{fill:"#9d91b0",fontSize:10}} axisLine={false} tickLine={false}/><YAxis tick={{fill:"#9d91b0",fontSize:10}} axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:"#1b1530",border:"1px solid #4a3866",borderRadius:12,color:"#fff"}}/><Area type="monotone" dataKey="value" stroke="#b79aff" strokeWidth={2.5} fill="url(#atlasFill)" activeDot={{r:5,fill:"#e5d7ff",stroke:"#8b5cf6"}}/></AreaChart></ResponsiveContainer></div></article>
+              <article className="surface findings-surface"><div className="surface-heading"><div><span className="surface-overline">AUTOMATED CHECKS</span><h2>What stands out</h2><p>Transparent statistical observations</p></div><div className="sparkle-badge"><Sparkles size={16}/></div></div><div className="finding-list">{findings.slice(0,5).map((finding,index)=><div className="finding-item" key={index}><span>{String(index+1).padStart(2,"0")}</span><p>{finding}</p></div>)}</div><button className="text-action" onClick={()=>setTab("Insights")}>Explore all insights <ArrowUpRight size={15}/></button></article>
+            </div>
+            <article className="surface preview-surface"><div className="surface-heading"><div><span className="surface-overline">RAW DATA</span><h2>Dataset preview</h2><p>A quick look at the first records in your file</p></div><button className="button-quiet small" onClick={()=>setTab("Data explorer")}>Open data explorer <ArrowUpRight size={14}/></button></div><DataTable keys={keys} rows={rows.slice(0,5)}/></article>
+          </>}
+          {tab==="Data explorer"&&<article className="surface explorer-surface"><div className="surface-heading"><div><span className="surface-overline">RECORD INSPECTOR</span><h2>Explore your dataset</h2><p>Search across values and inspect your imported records.</p></div><div className="search-box"><Search size={15}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search any value…"/></div></div><div className="explorer-meta">Showing <b>{filtered.length.toLocaleString()}</b> matching records <span>·</span> {keys.length} columns</div><DataTable keys={keys} rows={filtered.slice(0,100)}/><p className="table-foot">Showing up to 100 matching records in this preview. Your complete dataset remains loaded locally.</p></article>}
+          {tab==="Insights"&&<div className="insights-page"><div className="insight-summary"><div className="insight-summary-icon"><WandSparkles size={22}/></div><div><b>Analysis snapshot</b><p>Atlas has completed its current set of transparent statistical checks.</p></div></div><div className="insight-cards">{findings.map((finding,index)=><article className="surface insight-card" key={index}><span className="insight-number">INSIGHT {String(index+1).padStart(2,"0")}</span><p>{finding}</p></article>)}</div><article className="surface correlation-surface"><div className="surface-heading"><div><span className="surface-overline">RELATIONSHIP ANALYSIS</span><h2>Variable correlations</h2><p>Pearson linear and Spearman rank correlations using paired observations.</p></div></div>{correlations.length?correlations.slice(0,12).map(item=><div className="correlation-row" key={item.a+item.b}><div><b>{item.a}</b><span>with</span><b>{item.b}</b><small>{item.n} paired observations</small></div><div className="correlation-values"><span>Pearson <b>{item.pearson===null?"—":item.pearson.toFixed(3)}</b></span><span>Spearman <b>{item.spearman===null?"—":item.spearman.toFixed(3)}</b></span></div></div>):<p className="empty-state">At least two numeric columns with three paired values each are needed for correlation analysis.</p>}<p className="table-foot">Correlation describes association, not causation. Outlier flags are candidates for review, not proof of errors.</p></article></div>}
+          <footer className="atlas-footer"><span>ATLAS <b>DATA ANALYST</b></span><span>Understand your data. Find your direction.</span><span><ShieldCheck size={13}/> Local-first analysis</span></footer>
+        </>}
+      </div>
+    </main>
+  </div>;
+}
+
+function DataTable({keys,rows}:{keys:string[];rows:Row[]}){
+  return <div className="data-table-wrap"><table className="data-table"><thead><tr>{keys.map(key=><th key={key}>{key}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={index}>{keys.map(key=><td key={key}>{row[key]||<span className="empty-cell">—</span>}</td>)}</tr>)}</tbody></table></div>;
 }
