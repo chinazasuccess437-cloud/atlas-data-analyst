@@ -40,6 +40,8 @@ export default async function handler(request: Request): Promise<Response> {
       })
     : [];
 
+  if (history[0]?.role === "model") history.shift();
+
   const system = [
     "You are Atlas, a careful and practical data-analysis assistant.",
     "Help analysts interpret datasets, choose appropriate statistical methods, and understand results.",
