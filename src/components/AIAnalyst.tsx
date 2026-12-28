@@ -1,4 +1,5 @@
-import { FormEvent, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { ArrowUp, Bot, CircleStop, Sparkles, Stars, Trash2, WandSparkles } from "lucide-react";
 
 type Message = { role: "user" | "assistant"; content: string };
