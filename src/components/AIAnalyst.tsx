@@ -94,9 +94,9 @@ export default function AIAnalyst({ datasetName, context, rowCount, columnCount 
       <aside className="ai-side">
         <div className="panel context-card">
           <span className="mini-label">ACTIVE DATASET</span>
-          <div className="context-file"><div className="context-file-icon">CSV</div><div><b>{datasetName}</b><small>Loaded in this workspace</small></div></div>
+          <div className="context-file"><div className="context-file-icon">CSV</div><div><b>{datasetName}</b><small>{rowCount > 0 ? "Loaded in this workspace" : "Waiting for a dataset"}</small></div></div>
           <div className="context-metrics"><div><b>{rowCount.toLocaleString()}</b><small>Rows</small></div><div><b>{columnCount}</b><small>Columns</small></div></div>
-          <div className="context-note"><span/> Dataset summary shared with AI</div>
+          <div className="context-note"><span/> {rowCount > 0 ? "Dataset summary available to AI" : "No dataset summary shared yet"}</div>
         </div>
         <div className="panel ai-capabilities">
           <span className="mini-label">WHAT ATLAS CAN HELP WITH</span>
