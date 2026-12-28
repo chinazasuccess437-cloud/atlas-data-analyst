@@ -18,7 +18,6 @@ type ColumnProfile = {
   min?: number; max?: number; outliers?: number;
 };
 
-const parse = (value: string) => Papa.parse<Row>(value, { header: true, skipEmptyLines: true }).data;
 const median = (values: number[]) => {
   if (!values.length) return 0;
   const sorted = [...values].sort((a,b) => a-b), mid = Math.floor(sorted.length/2);
